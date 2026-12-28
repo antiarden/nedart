@@ -4,14 +4,28 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#09090b" />
-  <title>nedart</title>
-  <link rel="manifest" href="manifest.json?v=3" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=3" />
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-192.png?v=3" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="nedart" />
+  <meta name="theme-color" content="#18181b" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="description" content="Mobile collage and sticker maker with hand-made cutouts, layers, drawing, and transparent PNG exports." />
+  <title>nedart</title>
+  <link rel="manifest" href="manifest.json?v=4" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=4" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=4" />
+
+  <!-- Detect iOS/PWA standalone mode before first paint so top spacing never jumps -->
+  <script>
+    (function () {
+      var isStandalone =
+        window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      if (isStandalone) {
+        document.documentElement.classList.add('is-standalone');
+      }
+    })();
+  </script>
 
   <!-- Tailwind CSS for responsive dark-mode studio UI -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -19,14 +33,19 @@
   <!-- Base UI font (collage fonts are lazy-loaded per category on demand) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <style>
     :root {
       --bg-app: #09090b;
       --bg-panel: #18181b;
+      --bg-panel-translucent: rgba(24, 24, 27, 0.92);
       --border-subtle: #27272a;
       --accent: #ec4899;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
     }
 
     * {
@@ -39,20 +58,41 @@
     html, body {
       margin: 0;
       padding: 0;
+      position: fixed;
+      inset: 0;
       width: 100%;
+      height: 100%;
       height: 100dvh;
       overflow: hidden;
       background-color: var(--bg-app);
       color: #f4f4f5;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    button, a, label, select {
+      touch-action: manipulation;
+    }
+
+    #workspace {
+      background-color: var(--bg-app);
+      background-image:
+        radial-gradient(ellipse at 50% 42%, rgba(39, 39, 42, 0.45) 0%, rgba(9, 9, 11, 0) 70%),
+        radial-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px);
+      background-size: 100% 100%, 22px 22px;
+      padding: 14px max(14px, var(--safe-right)) 14px max(14px, var(--safe-left));
+    }
+
+    #workspace.draw-mode-active {
+      padding-top: 38px;
     }
 
     #collageCanvas {
       touch-action: none;
       display: block;
-      border-radius: 10px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.1);
       background-color: #ffffff;
     }
 
@@ -64,12 +104,49 @@
       scrollbar-width: none;
     }
 
-       .safe-top {
-      padding-top: max(env(safe-area-inset-top, 0px), 44px);
+    /* Header sits flush in Safari browser; in Home Screen standalone mode it clears the notch/Dynamic Island seamlessly */
+    .safe-top {
+      padding-top: var(--safe-top);
+      padding-left: max(12px, var(--safe-left));
+      padding-right: max(12px, var(--safe-right));
+    }
+
+    @media (display-mode: standalone) {
+      .safe-top {
+        padding-top: max(var(--safe-top), 12px);
+      }
+    }
+    html.is-standalone .safe-top {
+      padding-top: max(var(--safe-top), 12px);
     }
 
     .safe-bottom {
-      padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
+      padding-bottom: max(var(--safe-bottom), 6px);
+      padding-left: max(8px, var(--safe-left));
+      padding-right: max(8px, var(--safe-right));
+    }
+
+    .safe-x {
+      padding-left: max(12px, var(--safe-left));
+      padding-right: max(12px, var(--safe-right));
+    }
+
+    .safe-modal-pad {
+      padding-top: max(12px, var(--safe-top));
+      padding-bottom: max(12px, var(--safe-bottom));
+      padding-left: max(12px, var(--safe-left));
+      padding-right: max(12px, var(--safe-right));
+    }
+
+    .drawer-safe-bottom {
+      padding-bottom: max(1.25rem, calc(var(--safe-bottom) + 0.75rem));
+      padding-left: max(1rem, var(--safe-left));
+      padding-right: max(1rem, var(--safe-right));
+    }
+
+    .toast-safe {
+      bottom: calc(var(--safe-bottom) + 5.25rem);
+      max-width: calc(100vw - 2rem);
     }
 
     input[type="range"] {
@@ -78,6 +155,44 @@
     input[type="text"], textarea {
       user-select: text;
       -webkit-user-select: text;
+    }
+
+    /* Compact icon buttons inside header */
+    .hdr-icon-btn {
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      border: 1px solid rgba(63, 63, 70, 0.75);
+      background-color: rgba(39, 39, 42, 0.85);
+      color: #e4e4e7;
+      transition: background-color 140ms ease, transform 100ms ease, border-color 140ms ease, color 140ms ease;
+      flex-shrink: 0;
+    }
+    .hdr-icon-btn:active:not(:disabled) {
+      transform: scale(0.94);
+    }
+    .hdr-icon-btn:disabled {
+      opacity: 0.35;
+    }
+    .hdr-icon-btn.is-active {
+      background-color: rgba(236, 72, 153, 0.18);
+      border-color: rgba(236, 72, 153, 0.65);
+      color: #f9a8d4;
+    }
+
+    @media (max-width: 375px) {
+      .hdr-icon-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+      }
+      .safe-top {
+        padding-left: max(8px, var(--safe-left));
+        padding-right: max(8px, var(--safe-right));
+      }
     }
 
     /* Checkerboard transparency preview for the Sticker Editor */
@@ -92,13 +207,14 @@
       background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
     }
 
-      #stickerEditorCanvas {
+    #stickerEditorCanvas {
       touch-action: none;
       display: block;
       max-width: 100%;
       max-height: 100%;
       transform-origin: center center;
     }
+
 
 
     @font-face {
@@ -119,31 +235,48 @@
   <input id="stickerCreateInput" type="file" accept="image/*" class="hidden" />
 
   <!-- Top Header Bar -->
-    <header class="safe-top shrink-0 bg-zinc-900 border-b border-zinc-800 px-3 pb-2 z-30">
-       <div class="flex items-center justify-between gap-1.5 min-w-0">
-      <div class="flex items-center gap-1.5 min-w-0">
-        <span class="text-sm font-extrabold tracking-tight shrink-0" style="color: #008080; font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;">nedart</span>
-        <select id="ratioSelect" title="Canvas Size" class="bg-zinc-950 text-zinc-100 text-[11px] font-semibold px-1.5 py-1 rounded-lg border border-zinc-800 focus:outline-none focus:border-pink-500 shrink-0 cursor-pointer">
-          <option value="9:16">9:16</option>
-          <option value="4:5">4:5</option>
-          <option value="1:1">1:1</option>
-          <option value="16:9">16:9</option>
-        </select>
+  <header class="safe-top shrink-0 bg-zinc-900/95 backdrop-blur-md border-b border-zinc-800/90 z-30">
+    <div class="flex items-center justify-between gap-2 min-h-[52px] py-1.5 max-w-2xl mx-auto min-w-0">
+      <!-- Brand + Aspect Ratio Pill -->
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-[15px] font-extrabold tracking-tight shrink-0 leading-none" style="color: #2dd4bf; font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;">nedart</span>
+        <label class="relative inline-flex items-center gap-1 bg-zinc-950/90 text-zinc-100 text-[11px] font-semibold pl-2.5 pr-1.5 h-[32px] sm:h-[34px] rounded-lg border border-zinc-700/80 hover:border-zinc-600 focus-within:border-pink-500 transition cursor-pointer shrink-0">
+          <span id="ratioLabel" class="leading-none">9:16</span>
+          <svg class="w-3 h-3 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+          <select id="ratioSelect" title="Canvas Size" aria-label="Canvas Aspect Ratio" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" style="font-size: 16px;">
+            <option value="9:16">9:16 (Story / Reel)</option>
+            <option value="4:5">4:5 (Portrait)</option>
+            <option value="1:1">1:1 (Square)</option>
+            <option value="16:9">16:9 (Landscape)</option>
+          </select>
+        </label>
       </div>
-      <div class="flex items-center gap-1 shrink-0">
-        <button type="button" id="newProjectBtn" title="New Project" class="px-1.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-bold flex items-center gap-0.5 border border-zinc-700/70 transition">New</button>
-        <button type="button" id="gridToggleBtn" class="px-1.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-[11px] font-bold flex items-center gap-0.5 border border-zinc-700/70 transition">Grid</button>
-        <button type="button" id="undoBtn" title="Undo" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-35 transition" disabled>
+
+      <!-- Studio Actions -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" id="newProjectBtn" title="New Project" aria-label="New Project" class="hdr-icon-btn">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+        </button>
+        <button type="button" id="gridToggleBtn" title="Snap Grid" aria-label="Toggle Snap Grid" aria-pressed="false" class="hdr-icon-btn">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h12A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6zM3.75 9.75h16.5M3.75 14.25h16.5M9.75 3.75v16.5M14.25 3.75v16.5" />
+          </svg>
+        </button>
+        <button type="button" id="undoBtn" title="Undo" aria-label="Undo" class="hdr-icon-btn" disabled>
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
           </svg>
         </button>
-        <button type="button" id="redoBtn" title="Redo" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-35 transition" disabled>
+        <button type="button" id="redoBtn" title="Redo" aria-label="Redo" class="hdr-icon-btn" disabled>
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3" />
           </svg>
         </button>
-        <button type="button" id="saveBtn" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-400 hover:to-rose-400 active:scale-95 text-white text-xs font-bold shadow-lg shadow-pink-500/20 flex items-center gap-1 transition">
+        <button type="button" id="saveBtn" aria-label="Save Collage" class="h-[32px] sm:h-[34px] px-3 rounded-[10px] bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-400 hover:to-rose-400 active:scale-95 text-white text-xs font-bold shadow-lg shadow-pink-500/20 flex items-center gap-1.5 transition shrink-0">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
           </svg>
@@ -154,86 +287,86 @@
   </header>
 
   <!-- Main Workspace -->
-<main id="workspace" class="relative flex-1 min-h-0 w-full flex items-center justify-center p-3 overflow-hidden bg-zinc-950"
-      style="background-image: radial-gradient(#27272a 1px, transparent 1px); background-size: 20px 20px;">
-<canvas id="collageCanvas"></canvas>
+  <main id="workspace" class="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
+    <canvas id="collageCanvas"></canvas>
 
     <!-- Draw Mode Badge -->
-    <div id="modeBadge" class="hidden absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-pink-600/90 text-white text-[11px] font-bold shadow-lg pointer-events-none">
+    <div id="modeBadge" class="hidden absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-pink-600/90 backdrop-blur-sm text-white text-[11px] font-bold shadow-lg pointer-events-none border border-pink-400/30">
       Draw Mode Active
     </div>
   </main>
 
   <!-- Contextual Sub-Toolbar -->
-  <div id="contextBar" class="hidden shrink-0 bg-zinc-900/95 backdrop-blur-md border-t border-zinc-800 px-3 py-2 z-20"></div>
+  <div id="contextBar" class="hidden shrink-0 bg-zinc-900/95 backdrop-blur-md border-t border-zinc-800/90 safe-x py-2 z-20"></div>
 
   <!-- Bottom Thumb-Zone Action Dock -->
-  <nav class="safe-bottom shrink-0 bg-zinc-900 border-t border-zinc-800 z-30">
-    <div class="flex items-center justify-around px-1 py-2 max-w-lg mx-auto overflow-x-auto no-scrollbar gap-1">
-      <button type="button" id="toolPhoto" class="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-zinc-800 active:scale-95 transition min-w-[58px]">
-        <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+  <nav class="safe-bottom shrink-0 bg-zinc-900/95 backdrop-blur-md border-t border-zinc-800/90 z-30">
+    <div class="grid grid-cols-6 gap-0.5 pt-1.5 pb-1 max-w-lg mx-auto">
+      <button type="button" id="toolPhoto" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl hover:bg-zinc-800/80 active:scale-95 transition min-h-[48px] min-w-0">
+        <svg class="w-5 h-5 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <rect x="3" y="3" width="18" height="18" rx="3" />
           <circle cx="8.5" cy="8.5" r="1.5" />
           <path d="M21 15l-5-5L5 21" />
         </svg>
-        <span class="text-[10px] font-semibold text-zinc-300">Photo</span>
+        <span class="text-[10px] font-semibold text-zinc-300 leading-none tracking-tight">Photo</span>
       </button>
 
-      <button type="button" id="toolText" class="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-zinc-800 active:scale-95 transition min-w-[58px]">
-        <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button type="button" id="toolText" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl hover:bg-zinc-800/80 active:scale-95 transition min-h-[48px] min-w-0">
+        <svg class="w-5 h-5 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M12 6v14M8 20h8" />
         </svg>
-        <span class="text-[10px] font-semibold text-zinc-300">Text</span>
+        <span class="text-[10px] font-semibold text-zinc-300 leading-none tracking-tight">Text</span>
       </button>
 
-      <button type="button" id="toolDraw" class="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-zinc-800 active:scale-95 transition min-w-[58px]">
-        <svg class="w-5 h-5 text-pink-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button type="button" id="toolDraw" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl hover:bg-zinc-800/80 active:scale-95 transition min-h-[48px] min-w-0">
+        <svg class="w-5 h-5 text-pink-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
         </svg>
-        <span class="text-[10px] font-semibold text-zinc-300">Draw</span>
+        <span class="text-[10px] font-semibold text-zinc-300 leading-none tracking-tight">Draw</span>
       </button>
 
-      <button type="button" id="toolStickers" class="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-zinc-800 active:scale-95 transition min-w-[58px]">
-        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button type="button" id="toolStickers" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl hover:bg-zinc-800/80 active:scale-95 transition min-h-[48px] min-w-0">
+        <svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
-        <span class="text-[10px] font-semibold text-zinc-300">Stickers</span>
+        <span class="text-[10px] font-semibold text-zinc-300 leading-none tracking-tight">Stickers</span>
       </button>
 
-      <button type="button" id="toolBg" class="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-zinc-800 active:scale-95 transition min-w-[58px]">
-        <svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button type="button" id="toolBg" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl hover:bg-zinc-800/80 active:scale-95 transition min-h-[48px] min-w-0">
+        <svg class="w-5 h-5 text-violet-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485" />
         </svg>
-        <span class="text-[10px] font-semibold text-zinc-300">Background</span>
+        <span class="text-[10px] font-semibold text-zinc-300 leading-none tracking-tight">Backdrop</span>
       </button>
 
-      <button type="button" id="toolLayers" class="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-zinc-800 active:scale-95 transition min-w-[58px]">
-        <svg class="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button type="button" id="toolLayers" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl hover:bg-zinc-800/80 active:scale-95 transition min-h-[48px] min-w-0">
+        <svg class="w-5 h-5 text-orange-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 2l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5" />
         </svg>
-        <span class="text-[10px] font-semibold text-zinc-300">Layers</span>
+        <span class="text-[10px] font-semibold text-zinc-300 leading-none tracking-tight">Layers</span>
       </button>
     </div>
   </nav>
 
   <!-- Slide-Up Drawer Modal (Stickers / Background / Layers) -->
   <div id="drawerBackdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-40 flex items-end justify-center">
-    <div id="drawerSheet" class="w-full max-w-lg bg-zinc-900 border-t border-zinc-700 rounded-t-3xl p-4 pb-6 max-h-[65dvh] flex flex-col shadow-2xl">
-      <div class="flex items-center justify-between mb-3 pb-2 border-b border-zinc-800">
+    <div id="drawerSheet" class="w-full max-w-lg bg-zinc-900 border-t border-zinc-700/80 rounded-t-3xl pt-2.5 drawer-safe-bottom max-h-[68dvh] flex flex-col shadow-2xl">
+      <div class="w-10 h-1 rounded-full bg-zinc-700 mx-auto mb-2.5 shrink-0"></div>
+      <div class="flex items-center justify-between mb-3 pb-2 border-b border-zinc-800 shrink-0">
         <h3 id="drawerTitle" class="font-bold text-base">Drawer</h3>
-        <button type="button" id="drawerClose" class="p-1.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300">
+        <button type="button" id="drawerClose" aria-label="Close" class="p-1.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
-      <div id="drawerBody" class="overflow-y-auto no-scrollbar flex-1"></div>
+      <div id="drawerBody" class="overflow-y-auto no-scrollbar flex-1 min-h-0"></div>
     </div>
   </div>
 
   <!-- Text Editor Modal -->
-  <div id="textModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-zinc-900 border border-zinc-700 rounded-2xl p-4 shadow-2xl flex flex-col gap-3">
+  <div id="textModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center safe-modal-pad">
+    <div class="w-full max-w-md bg-zinc-900 border border-zinc-700 rounded-2xl p-4 shadow-2xl flex flex-col gap-3 max-h-[90dvh] overflow-y-auto no-scrollbar">
       <div class="flex items-center justify-between">
         <h3 class="font-bold text-sm text-zinc-200">Edit Text</h3>
         <button type="button" id="textCancel" class="text-xs text-zinc-400 hover:text-white px-2 py-1">Cancel</button>
@@ -261,7 +394,7 @@
             <circle cx="11" cy="11" r="7"></circle>
             <path stroke-linecap="round" d="M20 20l-3.5-3.5"></path>
           </svg>
-          <input id="fontSearchInput" type="text" placeholder="Search fonts (e.g. Mobster, Caveat, Serif)..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-8 pr-7 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-pink-500" />
+          <input id="fontSearchInput" type="text" placeholder="Search fonts (e.g. Mobster, Caveat, Serif)..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-8 pr-8 py-1.5 text-[16px] sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-pink-500" />
           <button type="button" id="fontSearchClear" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white text-xs font-bold px-1">✕</button>
         </div>
         <div id="fontCategoryTabs" class="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1.5"></div>
@@ -284,16 +417,16 @@
         <button type="button" id="textAlignBtn" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-xs font-semibold border border-zinc-700">Center</button>
       </div>
 
-      <button type="button" id="textSaveBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 font-bold text-sm text-white shadow-lg active:scale-[0.98] transition">Apply Text</button>
+      <button type="button" id="textSaveBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 font-bold text-sm text-white shadow-lg active:scale-[0.98] transition shrink-0">Apply Text</button>
     </div>
   </div>
 
   <!-- Save / Export Preview Modal -->
-  <div id="exportModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-zinc-900 border border-zinc-700 rounded-2xl p-4 shadow-2xl flex flex-col gap-3">
+  <div id="exportModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center safe-modal-pad">
+    <div class="w-full max-w-sm bg-zinc-900 border border-zinc-700 rounded-2xl p-4 shadow-2xl flex flex-col gap-3 max-h-[90dvh] overflow-y-auto no-scrollbar">
       <div class="flex items-center justify-between">
         <h3 class="font-bold text-base">Save Collage</h3>
-        <button type="button" id="exportClose" class="p-1.5 rounded-full bg-zinc-800 hover:bg-zinc-700">
+        <button type="button" id="exportClose" aria-label="Close" class="p-1.5 rounded-full bg-zinc-800 hover:bg-zinc-700">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -316,8 +449,8 @@
   </div>
 
   <!-- Non-AI Sticker Creator Modal (Manual Erase / Restore) -->
-  <div id="stickerEditorModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-3">
-    <div class="w-full max-w-md bg-zinc-900 border border-zinc-700 rounded-2xl p-3.5 shadow-2xl flex flex-col gap-3 max-h-[92dvh]">
+  <div id="stickerEditorModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center safe-modal-pad">
+    <div class="w-full max-w-md bg-zinc-900 border border-zinc-700 rounded-2xl p-3.5 shadow-2xl flex flex-col gap-3 max-h-[92dvh] overflow-y-auto no-scrollbar">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="font-bold text-sm text-zinc-100">Create Sticker</h3>
@@ -327,12 +460,12 @@
       </div>
 
       <!-- Transparency Checkerboard Canvas Stage -->
-      <div id="stickerStageWrap" class="checkerboard rounded-xl border border-zinc-700 flex items-center justify-center overflow-hidden p-2 h-[42dvh] sm:h-[46dvh] relative">
+      <div id="stickerStageWrap" class="checkerboard rounded-xl border border-zinc-700 flex items-center justify-center overflow-hidden p-2 h-[38dvh] sm:h-[46dvh] relative shrink-0">
         <canvas id="stickerEditorCanvas" class="rounded-md shadow-lg"></canvas>
       </div>
 
-         <!-- Erase / Restore / Pan Tools + Zoom + Undo / Reset -->
-      <div class="flex items-center justify-between gap-1.5">
+      <!-- Erase / Restore / Pan Tools + Zoom + Undo / Reset -->
+      <div class="flex items-center justify-between gap-1.5 flex-wrap">
         <div class="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
           <button type="button" id="stkEraseBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-pink-600 text-white transition">Erase</button>
           <button type="button" id="stkRestoreBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">Restore</button>
@@ -349,7 +482,6 @@
         </div>
       </div>
 
-
       <!-- Brush Size & White Die-Cut Border Toggle -->
       <div class="flex items-center gap-3 bg-zinc-950/70 border border-zinc-800 rounded-xl px-3 py-2">
         <span class="text-[11px] font-semibold text-zinc-400 shrink-0">Brush</span>
@@ -361,12 +493,12 @@
         </label>
       </div>
 
-      <button type="button" id="stkSaveBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-sm font-bold shadow-lg active:scale-[0.98] transition">
+      <button type="button" id="stkSaveBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-sm font-bold shadow-lg active:scale-[0.98] transition shrink-0">
         Save Sticker & Add to Canvas
       </button>
     </div>
   </div>
-<div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 px-3.5 py-2 rounded-full bg-zinc-800 border border-zinc-700 text-white text-xs font-semibold shadow-xl pointer-events-none opacity-0 transition-opacity duration-200 z-[60]"></div>
+  <div id="toast" class="toast-safe fixed left-1/2 -translate-x-1/2 px-3.5 py-2 rounded-full bg-zinc-800/95 backdrop-blur-md border border-zinc-700 text-white text-xs font-semibold text-center shadow-xl pointer-events-none opacity-0 transition-opacity duration-200 z-[60]"></div>
   <script>
     (() => {
       'use strict';
@@ -555,9 +687,12 @@
       // 3. CANVAS SIZING & HELPERS
       // ============================================================
       function resizeCanvasDisplay() {
-        const pad = 20;
-        const maxW = Math.max(200, workspace.clientWidth - pad);
-        const maxH = Math.max(200, workspace.clientHeight - pad);
+        const cs = window.getComputedStyle(workspace);
+        const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+        const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+        const extraGap = 8;
+        const maxW = Math.max(120, workspace.clientWidth - padX - extraGap);
+        const maxH = Math.max(120, workspace.clientHeight - padY - extraGap);
         const targetAspect = state.logicalW / state.logicalH;
 
         let displayW = maxW;
@@ -567,11 +702,26 @@
           displayW = displayH * targetAspect;
         }
 
-        canvas.width = state.logicalW;
-        canvas.height = state.logicalH;
+        const sizeChanged = canvas.width !== state.logicalW || canvas.height !== state.logicalH;
+        if (sizeChanged) {
+          canvas.width = state.logicalW;
+          canvas.height = state.logicalH;
+        }
         canvas.style.width = Math.floor(displayW) + 'px';
         canvas.style.height = Math.floor(displayH) + 'px';
-        render(false);
+        if (sizeChanged || !canvas._initializedOnce) {
+          canvas._initializedOnce = true;
+          render(false);
+        }
+      }
+
+      let resizeRaf = null;
+      function scheduleResize() {
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = null;
+          resizeCanvasDisplay();
+        });
       }
 
       function getCanvasPoint(clientX, clientY) {
@@ -1369,8 +1519,8 @@
       function drawGridOverlay(w, h) {
         if (!state.snapGridEnabled) return;
         ctx.save();
-        ctx.strokeStyle = 'rgba(236, 72, 153, 0.16)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(236, 72, 153, 0.22)';
+        ctx.lineWidth = 2.5;
         for (let i = 1; i < 6; i++) {
           const gx = (w / 6) * i;
           const gy = (h / 6) * i;
@@ -1384,8 +1534,8 @@
           ctx.lineTo(w, gy);
           ctx.stroke();
         }
-        ctx.strokeStyle = 'rgba(236, 72, 153, 0.34)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(236, 72, 153, 0.44)';
+        ctx.lineWidth = 3.5;
         [w / 3, (2 * w) / 3, w / 2].forEach(gx => {
           ctx.beginPath();
           ctx.moveTo(gx, 0);
@@ -1558,17 +1708,33 @@
       function renderContextBar() {
         const bar = document.getElementById('contextBar');
         const badge = document.getElementById('modeBadge');
-        if (state.mode === 'draw') {
+        const drawToolBtn = document.getElementById('toolDraw');
+        const isDraw = state.mode === 'draw';
+        workspace.classList.toggle('draw-mode-active', isDraw);
+        if (drawToolBtn) {
+          drawToolBtn.classList.toggle('bg-pink-600/20', isDraw);
+          drawToolBtn.classList.toggle('ring-1', isDraw);
+          drawToolBtn.classList.toggle('ring-pink-500/50', isDraw);
+        }
+        if (isDraw) {
           badge.classList.remove('hidden');
           bar.classList.remove('hidden');
           bar.innerHTML =
-            '<div class="flex items-center gap-2 overflow-x-auto no-scrollbar">' +
-              BRUSH_COLORS.map(c =>
-                '<button type="button" data-bcol="' + c + '" class="w-6 h-6 rounded-full shrink-0 border-2 ' + (state.brush.color === c && !state.brush.eraser ? 'border-white scale-110' : 'border-zinc-700') + '" style="background:' + c + '"></button>'
-              ).join('') +
-              '<button type="button" id="brushEraserBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ' + (state.brush.eraser ? 'bg-pink-600 text-white' : 'bg-zinc-800 text-zinc-300') + '">Eraser</button>' +
-              '<input id="brushSizeSlider" type="range" min="4" max="64" value="' + state.brush.size + '" class="w-20 shrink-0" />' +
-              '<button type="button" id="brushDoneBtn" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-950 text-[11px] font-bold shrink-0">Done</button>' +
+            '<div class="flex flex-col gap-2 max-w-lg mx-auto">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<div class="flex items-center gap-2 min-w-0">' +
+                  BRUSH_COLORS.map(c =>
+                    '<button type="button" data-bcol="' + c + '" aria-label="Brush color ' + c + '" class="w-6 h-6 rounded-full shrink-0 border-2 transition-transform ' + (state.brush.color === c && !state.brush.eraser ? 'border-white scale-110' : 'border-zinc-700') + '" style="background:' + c + '"></button>'
+                  ).join('') +
+                '</div>' +
+                '<button type="button" id="brushEraserBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 border transition ' + (state.brush.eraser ? 'bg-pink-600 text-white border-pink-500' : 'bg-zinc-800 text-zinc-300 border-zinc-700') + '">Eraser</button>' +
+              '</div>' +
+              '<div class="flex items-center gap-2.5">' +
+                '<span class="text-[11px] font-semibold text-zinc-400 shrink-0">Size</span>' +
+                '<input id="brushSizeSlider" type="range" min="4" max="64" value="' + state.brush.size + '" class="flex-1 min-w-0" />' +
+                '<span id="brushSizeVal" class="text-[11px] font-bold text-zinc-300 w-6 text-right shrink-0">' + state.brush.size + '</span>' +
+                '<button type="button" id="brushDoneBtn" class="px-3.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-bold shrink-0 active:scale-95 transition">Done</button>' +
+              '</div>' +
             '</div>';
           bar.querySelectorAll('[data-bcol]').forEach(b => b.addEventListener('click', () => {
             state.brush.color = b.dataset.bcol; state.brush.eraser = false; renderContextBar();
@@ -1578,10 +1744,13 @@
           });
           document.getElementById('brushSizeSlider').addEventListener('input', e => {
             state.brush.size = Number(e.target.value);
+            const v = document.getElementById('brushSizeVal');
+            if (v) v.textContent = state.brush.size;
           });
           document.getElementById('brushDoneBtn').addEventListener('click', () => {
             state.mode = 'select'; renderContextBar(); render(false);
           });
+          scheduleResize();
           return;
         }
         badge.classList.add('hidden');
@@ -1589,27 +1758,29 @@
         if (!sel) {
           bar.classList.add('hidden');
           bar.innerHTML = '';
+          scheduleResize();
           return;
         }
         bar.classList.remove('hidden');
         bar.innerHTML =
-          '<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">' +
-            (sel.type === 'text' ? '<button type="button" id="ctxEditText" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold shrink-0">Edit</button>' : '') +
-            (sel.type === 'photo' || sel.type === 'imageSticker' ? '<button type="button" id="ctxFlip" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-xs font-semibold shrink-0">Flip</button>' : '') +
-                     (sel.type === 'photo' || sel.type === 'imageSticker' ? '<button type="button" id="ctxAdjust" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold shrink-0">Adjust</button>' : '') +
-            '<button type="button" id="ctxUp" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-xs font-semibold shrink-0">↑</button>' +
-            '<button type="button" id="ctxDown" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-xs font-semibold shrink-0">↓</button>' +
-            '<button type="button" id="ctxDel" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold shrink-0">Delete</button>' +
+          '<div class="flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar max-w-lg mx-auto">' +
+            (sel.type === 'text' ? '<button type="button" id="ctxEditText" class="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold shrink-0">Edit</button>' : '') +
+            (sel.type === 'photo' || sel.type === 'imageSticker' ? '<button type="button" id="ctxFlip" class="px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-xs font-semibold shrink-0">Flip</button>' : '') +
+            (sel.type === 'photo' || sel.type === 'imageSticker' ? '<button type="button" id="ctxAdjust" class="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold shrink-0">Adjust</button>' : '') +
+            '<button type="button" id="ctxUp" class="px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-xs font-semibold shrink-0">↑</button>' +
+            '<button type="button" id="ctxDown" class="px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-xs font-semibold shrink-0">↓</button>' +
+            '<button type="button" id="ctxDel" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold shrink-0">Delete</button>' +
           '</div>';
         const editBtn = document.getElementById('ctxEditText');
         if (editBtn) editBtn.addEventListener('click', () => openTextModal(sel));
         const flipBtn = document.getElementById('ctxFlip');
         if (flipBtn) flipBtn.addEventListener('click', () => { sel.flipX = !sel.flipX; pushHistory(); render(false); });
-             const adjustBtn = document.getElementById('ctxAdjust');
-     if (adjustBtn) adjustBtn.addEventListener('click', () => openAdjustDrawer(sel));
+        const adjustBtn = document.getElementById('ctxAdjust');
+        if (adjustBtn) adjustBtn.addEventListener('click', () => openAdjustDrawer(sel));
         document.getElementById('ctxUp').addEventListener('click', () => moveLayer(sel.id, 1));
         document.getElementById('ctxDown').addEventListener('click', () => moveLayer(sel.id, -1));
         document.getElementById('ctxDel').addEventListener('click', () => deleteItem(sel.id));
+        scheduleResize();
       }
 
       // ============================================================
@@ -2092,49 +2263,48 @@
       // ============================================================
       // 13. TOP BAR & DOCK WIRING
       // ============================================================
-          function updateRatioButtons() {
+      function updateRatioButtons() {
         const sel = document.getElementById('ratioSelect');
         if (sel) sel.value = state.ratio;
+        const lbl = document.getElementById('ratioLabel');
+        if (lbl) lbl.textContent = state.ratio;
       }
 
       document.getElementById('ratioSelect').addEventListener('change', (e) => {
         state.ratio = e.target.value;
         state.logicalW = ASPECT_RATIOS[state.ratio].w;
         state.logicalH = ASPECT_RATIOS[state.ratio].h;
+        updateRatioButtons();
         resizeCanvasDisplay();
         pushHistory();
       });
 
-   document.getElementById('newProjectBtn').addEventListener('click', () => {
-     if (state.items.length > 0 || state.strokes.length > 0) {
-       if (!confirm('Start a new project? This will clear the current canvas.')) return;
-     }
-     state.items = [];
-     state.strokes = [];
-     state.selectedId = null;
-     state.mode = 'select';
-     state.background = { type: 'solid', value: '#ffffff' };
-     state.backgroundVisible = true;
-     activeGuides = [];
-     state.history = [];
-     state.historyIndex = -1;
-     renderContextBar();
-     render(false);
-     pushHistory();
-     showToast('New project started');
-   });
+      document.getElementById('newProjectBtn').addEventListener('click', () => {
+        if (state.items.length > 0 || state.strokes.length > 0) {
+          if (!confirm('Start a new project? This will clear the current canvas.')) return;
+        }
+        state.items = [];
+        state.strokes = [];
+        state.selectedId = null;
+        state.mode = 'select';
+        state.background = { type: 'solid', value: '#ffffff' };
+        state.backgroundVisible = true;
+        activeGuides = [];
+        state.history = [];
+        state.historyIndex = -1;
+        renderContextBar();
+        render(false);
+        pushHistory();
+        showToast('New project started');
+      });
 
       document.getElementById('gridToggleBtn').addEventListener('click', () => {
         state.snapGridEnabled = !state.snapGridEnabled;
         activeGuides = [];
         const btn = document.getElementById('gridToggleBtn');
-        if (state.snapGridEnabled) {
-          btn.className = 'px-2 py-1.5 rounded-lg bg-pink-600/20 text-pink-300 text-[11px] font-bold flex items-center gap-1 border border-pink-500/60 transition';
-          showToast('Snap Grid ON');
-        } else {
-          btn.className = 'px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-[11px] font-bold flex items-center gap-1 border border-zinc-700/70 transition';
-          showToast('Snap Grid OFF');
-        }
+        btn.classList.toggle('is-active', state.snapGridEnabled);
+        btn.setAttribute('aria-pressed', String(state.snapGridEnabled));
+        showToast(state.snapGridEnabled ? 'Snap Grid ON' : 'Snap Grid OFF');
         render(false);
       });
 
@@ -2308,12 +2478,29 @@
       // ============================================================
       // 14. INITIALIZATION
       // ============================================================
-      window.addEventListener('resize', resizeCanvasDisplay);
-      window.onload = () => {
+      window.addEventListener('resize', scheduleResize);
+      window.addEventListener('orientationchange', () => setTimeout(scheduleResize, 120));
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', scheduleResize);
+      }
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(scheduleResize).observe(workspace);
+      }
+
+      updateRatioButtons();
+      resizeCanvasDisplay();
+      window.addEventListener('load', () => {
         resizeCanvasDisplay();
-        pushHistory();
-      };
+        if (state.history.length === 0) pushHistory();
+      });
     })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js?v=4').catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>
