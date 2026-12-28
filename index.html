@@ -119,7 +119,14 @@
     html.is-standalone .safe-top {
       padding-top: max(var(--safe-top), 12px);
     }
-
+    html.pwa-standalone #workspace {
+      padding-bottom: 6px;
+    }
+    html.pwa-standalone nav.safe-bottom {
+      padding-bottom: max(var(--safe-bottom), 14px);
+      background: rgba(9, 9, 11, 0.98);
+      border-top-color: rgba(236, 72, 153, 0.25);
+    }
     .safe-bottom {
       padding-bottom: max(var(--safe-bottom), 6px);
       padding-left: max(8px, var(--safe-left));
@@ -686,13 +693,15 @@
       // ============================================================
       // 3. CANVAS SIZING & HELPERS
       // ============================================================
-      function resizeCanvasDisplay() {
+            function resizeCanvasDisplay() {
+        const isStandalone = document.documentElement.classList.contains('pwa-standalone');
         const cs = window.getComputedStyle(workspace);
         const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
         const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-        const extraGap = 8;
+        const extraGap = isStandalone ? 2 : 8;
         const maxW = Math.max(120, workspace.clientWidth - padX - extraGap);
-        const maxH = Math.max(120, workspace.clientHeight - padY - extraGap);
+        const rawMaxH = Math.max(120, workspace.clientHeight - padY - extraGap);
+        const maxH = isStandalone ? rawMaxH : rawMaxH * 0.94;
         const targetAspect = state.logicalW / state.logicalH;
 
         let displayW = maxW;
