@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#09090b" />
   <title>nedart</title>
+    <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
 
   <!-- Tailwind CSS for responsive dark-mode studio UI -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -2212,6 +2214,13 @@
         pushHistory();
       };
     })();
+  </script>
+    <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>
