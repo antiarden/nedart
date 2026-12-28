@@ -64,9 +64,10 @@
       scrollbar-width: none;
     }
 
-    .safe-top {
-      padding-top: env(safe-area-inset-top, 0px);
+       .safe-top {
+      padding-top: max(env(safe-area-inset-top, 0px), 44px);
     }
+
     .safe-bottom {
       padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
     }
@@ -118,31 +119,31 @@
   <input id="stickerCreateInput" type="file" accept="image/*" class="hidden" />
 
   <!-- Top Header Bar -->
-  <header class="shrink-0 bg-zinc-900 border-b border-zinc-800 px-3 py-2 z-30">
-    <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
+    <header class="safe-top shrink-0 bg-zinc-900 border-b border-zinc-800 px-3 pb-2 z-30">
+       <div class="flex items-center justify-between gap-1.5 min-w-0">
+      <div class="flex items-center gap-1.5 min-w-0">
         <span class="text-sm font-extrabold tracking-tight shrink-0" style="color: #008080; font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;">nedart</span>
-        <select id="ratioSelect" title="Canvas Size" class="bg-zinc-950 text-zinc-100 text-[11px] font-semibold px-2 py-1.5 rounded-lg border border-zinc-800 focus:outline-none focus:border-pink-500 shrink-0 cursor-pointer">
+        <select id="ratioSelect" title="Canvas Size" class="bg-zinc-950 text-zinc-100 text-[11px] font-semibold px-1.5 py-1 rounded-lg border border-zinc-800 focus:outline-none focus:border-pink-500 shrink-0 cursor-pointer">
           <option value="9:16">9:16</option>
           <option value="4:5">4:5</option>
           <option value="1:1">1:1</option>
           <option value="16:9">16:9</option>
         </select>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" id="newProjectBtn" title="New Project" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-bold flex items-center gap-1 border border-zinc-700/70 transition">New</button>
-                <button type="button" id="gridToggleBtn" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-[11px] font-bold flex items-center gap-1 border border-zinc-700/70 transition">Grid</button>
-              <button type="button" id="undoBtn" title="Undo" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-35 transition" disabled>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" id="newProjectBtn" title="New Project" class="px-1.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-bold flex items-center gap-0.5 border border-zinc-700/70 transition">New</button>
+        <button type="button" id="gridToggleBtn" class="px-1.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-[11px] font-bold flex items-center gap-0.5 border border-zinc-700/70 transition">Grid</button>
+        <button type="button" id="undoBtn" title="Undo" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-35 transition" disabled>
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
           </svg>
         </button>
-        <button type="button" id="redoBtn" title="Redo" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-35 transition" disabled>
+        <button type="button" id="redoBtn" title="Redo" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-35 transition" disabled>
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3" />
           </svg>
         </button>
-        <button type="button" id="saveBtn" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-400 hover:to-rose-400 active:scale-95 text-white text-xs font-bold shadow-lg shadow-pink-500/20 flex items-center gap-1.5 transition">
+        <button type="button" id="saveBtn" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-400 hover:to-rose-400 active:scale-95 text-white text-xs font-bold shadow-lg shadow-pink-500/20 flex items-center gap-1 transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
           </svg>
