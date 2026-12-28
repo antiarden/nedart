@@ -69,7 +69,12 @@
    overscroll-behavior: none;
    -webkit-text-size-adjust: 100%;
  }
-
+    html.pwa-standalone,
+    html.pwa-standalone body {
+      position: relative;
+      inset: auto;
+      height: 100vh !important;
+    }
     button, a, label, select {
       touch-action: manipulation;
     }
@@ -121,10 +126,10 @@
     html.pwa-standalone #workspace {
       padding-bottom: 6px;
     }
-    html.pwa-standalone nav.safe-bottom {
-      padding-bottom: max(var(--safe-bottom), 14px);
-      background: rgba(9, 9, 11, 0.98);
-      border-top-color: rgba(236, 72, 153, 0.25);
+        html.pwa-standalone nav.safe-bottom {
+      padding-bottom: 14px;
+      background: #18181b;
+      border-top-color: rgba(236, 72, 153, 0.35);
     }
     .safe-bottom {
       padding-bottom: max(var(--safe-bottom), 6px);
