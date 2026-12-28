@@ -7,8 +7,6 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#09090b" />
   <title>nedart</title>
-    <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
 
   <!-- Tailwind CSS for responsive dark-mode studio UI -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -88,12 +86,14 @@
       background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
     }
 
-    #stickerEditorCanvas {
+      #stickerEditorCanvas {
       touch-action: none;
       display: block;
       max-width: 100%;
       max-height: 100%;
+      transform-origin: center center;
     }
+
 
     @font-face {
       font-family: 'Mobsters';
@@ -325,17 +325,24 @@
         <canvas id="stickerEditorCanvas" class="rounded-md shadow-lg"></canvas>
       </div>
 
-      <!-- Erase / Restore Tools + Undo / Reset -->
+         <!-- Erase / Restore / Pan Tools + Zoom + Undo / Reset -->
       <div class="flex items-center justify-between gap-1.5">
-        <div class="flex items-center gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
-          <button type="button" id="stkEraseBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-pink-600 text-white transition">Erase</button>
-          <button type="button" id="stkRestoreBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">Restore</button>
+        <div class="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+          <button type="button" id="stkEraseBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-pink-600 text-white transition">Erase</button>
+          <button type="button" id="stkRestoreBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">Restore</button>
+          <button type="button" id="stkPanBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">Pan</button>
         </div>
-        <div class="flex items-center gap-1.5">
-          <button type="button" id="stkUndoBtn" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold disabled:opacity-40 transition" disabled>Undo</button>
-          <button type="button" id="stkResetBtn" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-300 text-xs font-semibold transition">Reset</button>
+        <div class="flex items-center gap-1">
+          <button type="button" id="stkZoomOutBtn" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold transition" title="Zoom Out">−</button>
+          <span id="stkZoomVal" class="text-[11px] font-bold text-zinc-300 w-10 text-center">100%</span>
+          <button type="button" id="stkZoomInBtn" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold transition" title="Zoom In">+</button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button type="button" id="stkUndoBtn" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold disabled:opacity-40 transition" disabled>Undo</button>
+          <button type="button" id="stkResetBtn" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-300 text-xs font-semibold transition">Reset</button>
         </div>
       </div>
+
 
       <!-- Brush Size & White Die-Cut Border Toggle -->
       <div class="flex items-center gap-3 bg-zinc-950/70 border border-zinc-800 rounded-xl px-3 py-2">
@@ -815,7 +822,7 @@
         reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
-            const maxDim = asSticker ? 520 : Math.min(canvas.width, canvas.height) * 0.65;
+           const maxDim = asSticker ? 1200 : Math.min(canvas.width, canvas.height) * 0.85;
             let w = img.naturalWidth || img.width;
             let h = img.naturalHeight || img.height;
             if (w > maxDim || h > maxDim) {
@@ -871,7 +878,7 @@
       function insertCustomStickerDataUrl(dataUrl, label) {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 520;
+          const maxDim = 1200;
           let w = img.naturalWidth || img.width;
           let h = img.naturalHeight || img.height;
           if (w > maxDim || h > maxDim) {
@@ -918,15 +925,35 @@
       const stkMaskCanvas = document.createElement('canvas');
       const stkMaskCtx = stkMaskCanvas.getContext('2d');
 
-      const stkState = {
-        mode: 'erase', // 'erase' | 'restore'
+            const stkState = {
+        mode: 'erase', // 'erase' | 'restore' | 'pan'
         brushSize: 32,
         drawing: false,
         lastPt: null,
         undoStack: [],
         w: 0,
-        h: 0
+        h: 0,
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        panStart: null
       };
+
+      function applyStkTransform() {
+        stkCanvas.style.transform = `translate(${stkState.panX}px, ${stkState.panY}px) scale(${stkState.zoom})`;
+        const zEl = document.getElementById('stkZoomVal');
+        if (zEl) zEl.textContent = Math.round(stkState.zoom * 100) + '%';
+      }
+
+      function setStkMode(mode) {
+        stkState.mode = mode;
+        const active = 'px-2.5 py-1.5 rounded-lg text-xs font-bold text-white transition ';
+        const idle = 'px-2.5 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition';
+        document.getElementById('stkEraseBtn').className = mode === 'erase' ? active + 'bg-pink-600' : idle;
+        document.getElementById('stkRestoreBtn').className = mode === 'restore' ? active + 'bg-emerald-600' : idle;
+        document.getElementById('stkPanBtn').className = mode === 'pan' ? active + 'bg-sky-600' : idle;
+      }
+
 
       function refreshStickerPreview() {
         if (!stkState.w || !stkState.h) return;
@@ -962,11 +989,12 @@
         };
       }
 
-      function applyStkBrushStroke(fromPt, toPt) {
+           function applyStkBrushStroke(fromPt, toPt) {
+        const effectiveBrush = stkState.brushSize / Math.max(1, stkState.zoom * 0.75);
         stkMaskCtx.save();
         stkMaskCtx.lineCap = 'round';
         stkMaskCtx.lineJoin = 'round';
-        stkMaskCtx.lineWidth = stkState.brushSize;
+        stkMaskCtx.lineWidth = effectiveBrush;
         if (stkState.mode === 'erase') {
           stkMaskCtx.globalCompositeOperation = 'destination-out';
           stkMaskCtx.strokeStyle = 'rgba(0,0,0,1)';
@@ -978,7 +1006,7 @@
         }
         stkMaskCtx.beginPath();
         if (!fromPt || (fromPt.x === toPt.x && fromPt.y === toPt.y)) {
-          stkMaskCtx.arc(toPt.x, toPt.y, stkState.brushSize / 2, 0, Math.PI * 2);
+          stkMaskCtx.arc(toPt.x, toPt.y, effectiveBrush / 2, 0, Math.PI * 2);
           stkMaskCtx.fill();
         } else {
           stkMaskCtx.moveTo(fromPt.x, fromPt.y);
@@ -989,12 +1017,13 @@
         refreshStickerPreview();
       }
 
+
       function openStickerCreatorWithFile(file) {
         const reader = new FileReader();
         reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
-            const maxDim = 640;
+            const maxDim = 1200;
             let w = img.naturalWidth || img.width;
             let h = img.naturalHeight || img.height;
             if (w > maxDim || h > maxDim) {
@@ -1023,8 +1052,11 @@
             stkMaskCtx.fillStyle = '#ffffff';
             stkMaskCtx.fillRect(0, 0, w, h);
 
-            document.getElementById('stkEraseBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-pink-600 text-white transition';
-            document.getElementById('stkRestoreBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition';
+                        stkState.zoom = 1;
+            stkState.panX = 0;
+            stkState.panY = 0;
+            setStkMode('erase');
+            applyStkTransform();
             updateStkUndoBtn();
             refreshStickerPreview();
 
@@ -1046,6 +1078,10 @@
         if (stkCanvas.setPointerCapture) {
           try { stkCanvas.setPointerCapture(e.pointerId); } catch (err) {}
         }
+        if (stkState.mode === 'pan') {
+          stkState.panStart = { x: e.clientX - stkState.panX, y: e.clientY - stkState.panY };
+          return;
+        }
         pushStkUndo();
         stkState.drawing = true;
         const pt = getStkPoint(e.clientX, e.clientY);
@@ -1054,6 +1090,12 @@
       });
 
       stkCanvas.addEventListener('pointermove', (e) => {
+        if (stkState.mode === 'pan' && stkState.panStart) {
+          stkState.panX = e.clientX - stkState.panStart.x;
+          stkState.panY = e.clientY - stkState.panStart.y;
+          applyStkTransform();
+          return;
+        }
         if (!stkState.drawing) return;
         const pt = getStkPoint(e.clientX, e.clientY);
         applyStkBrushStroke(stkState.lastPt, pt);
@@ -1063,21 +1105,26 @@
       function endStkDraw() {
         stkState.drawing = false;
         stkState.lastPt = null;
+        stkState.panStart = null;
       }
       stkCanvas.addEventListener('pointerup', endStkDraw);
       stkCanvas.addEventListener('pointercancel', endStkDraw);
 
-      document.getElementById('stkEraseBtn').addEventListener('click', () => {
-        stkState.mode = 'erase';
-        document.getElementById('stkEraseBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-pink-600 text-white transition';
-        document.getElementById('stkRestoreBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition';
+      document.getElementById('stkEraseBtn').addEventListener('click', () => setStkMode('erase'));
+      document.getElementById('stkRestoreBtn').addEventListener('click', () => setStkMode('restore'));
+      document.getElementById('stkPanBtn').addEventListener('click', () => setStkMode('pan'));
+
+      document.getElementById('stkZoomInBtn').addEventListener('click', () => {
+        stkState.zoom = Math.min(4, +(stkState.zoom + 0.5).toFixed(2));
+        applyStkTransform();
       });
 
-      document.getElementById('stkRestoreBtn').addEventListener('click', () => {
-        stkState.mode = 'restore';
-        document.getElementById('stkRestoreBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white transition';
-        document.getElementById('stkEraseBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition';
+      document.getElementById('stkZoomOutBtn').addEventListener('click', () => {
+        stkState.zoom = Math.max(1, +(stkState.zoom - 0.5).toFixed(2));
+        if (stkState.zoom === 1) { stkState.panX = 0; stkState.panY = 0; }
+        applyStkTransform();
       });
+
 
       document.getElementById('stkBrushSize').addEventListener('input', (e) => {
         stkState.brushSize = Number(e.target.value);
@@ -1979,7 +2026,7 @@
           document.body.removeChild(a);
           setTimeout(() => URL.revokeObjectURL(url), 1000);
           showToast('Saved as ' + ext.toUpperCase() + '!');
-        }, mime, mime === 'image/jpeg' ? 0.92 : 1.0);
+        }, mime, mime === 'image/jpeg' ? 0.98 : 1.0);
       }
 
       document.getElementById('saveBtn').addEventListener('click', openExportModal);
@@ -2214,13 +2261,6 @@
         pushHistory();
       };
     })();
-  </script>
-    <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
   </script>
 </body>
 </html>
