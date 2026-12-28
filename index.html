@@ -925,7 +925,7 @@
       const stkMaskCanvas = document.createElement('canvas');
       const stkMaskCtx = stkMaskCanvas.getContext('2d');
 
-            const stkState = {
+           const stkState = {
         mode: 'erase', // 'erase' | 'restore' | 'pan'
         brushSize: 32,
         drawing: false,
@@ -936,8 +936,11 @@
         zoom: 1,
         panX: 0,
         panY: 0,
-        panStart: null
+        panStart: null,
+        pointers: new Map(),
+        pinch: null
       };
+
 
       function applyStkTransform() {
         stkCanvas.style.transform = `translate(${stkState.panX}px, ${stkState.panY}px) scale(${stkState.zoom})`;
@@ -1074,10 +1077,28 @@
         e.target.value = '';
       });
 
-      stkCanvas.addEventListener('pointerdown', (e) => {
+          stkCanvas.addEventListener('pointerdown', (e) => {
         if (stkCanvas.setPointerCapture) {
           try { stkCanvas.setPointerCapture(e.pointerId); } catch (err) {}
         }
+        stkState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        // Two fingers touching: start pinch-to-zoom & pan
+        if (stkState.pointers.size === 2) {
+          stkState.drawing = false;
+          stkState.lastPt = null;
+          const pts = Array.from(stkState.pointers.values());
+          stkState.pinch = {
+            dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y),
+            midX: (pts[0].x + pts[1].x) / 2,
+            midY: (pts[0].y + pts[1].y) / 2,
+            zoom: stkState.zoom,
+            panX: stkState.panX,
+            panY: stkState.panY
+          };
+          return;
+        }
+
         if (stkState.mode === 'pan') {
           stkState.panStart = { x: e.clientX - stkState.panX, y: e.clientY - stkState.panY };
           return;
@@ -1090,6 +1111,25 @@
       });
 
       stkCanvas.addEventListener('pointermove', (e) => {
+        if (stkState.pointers.has(e.pointerId)) {
+          stkState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        // Two-finger pinch zoom & drag pan
+        if (stkState.pointers.size === 2 && stkState.pinch) {
+          const pts = Array.from(stkState.pointers.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
+
+          const nextZoom = Math.max(1, Math.min(4, stkState.pinch.zoom * (dist / Math.max(10, stkState.pinch.dist))));
+          stkState.zoom = +nextZoom.toFixed(2);
+          stkState.panX = stkState.zoom === 1 ? 0 : stkState.pinch.panX + (midX - stkState.pinch.midX);
+          stkState.panY = stkState.zoom === 1 ? 0 : stkState.pinch.panY + (midY - stkState.pinch.midY);
+          applyStkTransform();
+          return;
+        }
+
         if (stkState.mode === 'pan' && stkState.panStart) {
           stkState.panX = e.clientX - stkState.panStart.x;
           stkState.panY = e.clientY - stkState.panStart.y;
@@ -1102,13 +1142,20 @@
         stkState.lastPt = pt;
       });
 
-      function endStkDraw() {
+      function endStkDraw(e) {
+        if (e && stkState.pointers.has(e.pointerId)) {
+          stkState.pointers.delete(e.pointerId);
+        }
+        if (stkState.pointers.size < 2) {
+          stkState.pinch = null;
+        }
         stkState.drawing = false;
         stkState.lastPt = null;
         stkState.panStart = null;
       }
       stkCanvas.addEventListener('pointerup', endStkDraw);
       stkCanvas.addEventListener('pointercancel', endStkDraw);
+
 
       document.getElementById('stkEraseBtn').addEventListener('click', () => setStkMode('erase'));
       document.getElementById('stkRestoreBtn').addEventListener('click', () => setStkMode('restore'));
